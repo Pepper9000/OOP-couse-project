@@ -41,6 +41,46 @@ const Clothing::TagList& Clothing::getSeasons() const {
     return seasons_;
 }
 
+const std::string& Clothing::getImagePath() const {
+    return imagePath_;
+}
+
+void Clothing::setImagePath(std::string imagePath) {
+    imagePath_ = std::move(imagePath);
+}
+
+const std::string& Clothing::getFrontImagePath() const {
+    return imagePath_;
+}
+
+void Clothing::setFrontImagePath(std::string imagePath) {
+    imagePath_ = std::move(imagePath);
+}
+
+const std::string& Clothing::getBackImagePath() const {
+    return backImagePath_;
+}
+
+void Clothing::setBackImagePath(std::string imagePath) {
+    backImagePath_ = std::move(imagePath);
+}
+
+const std::string& Clothing::getMaterial() const {
+    return material_;
+}
+
+void Clothing::setMaterial(std::string material) {
+    material_ = std::move(material);
+}
+
+bool Clothing::isFavorite() const {
+    return favorite_;
+}
+
+void Clothing::setFavorite(bool favorite) {
+    favorite_ = favorite;
+}
+
 std::size_t Clothing::liveCount() {
     return liveCount_;
 }

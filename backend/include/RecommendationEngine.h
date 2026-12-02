@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Outfit.h"
+#include "OutfitRating.h"
 #include "WardrobeManager.h"
 
 #include <string>
@@ -13,9 +14,10 @@ namespace smartwardrobe {
  * Empty string fields indicate no restriction on that attribute.
  */
 struct RecommendationCriteria {
-    std::string occasion;   // Desired occasion (e.g. "Casual", "Formal", or empty for any)
-    std::string season;     // Desired season (e.g. "Summer", "Winter", or empty for any)
-    int maxResults = 10;    // Maximum recommendations to return (<= 0 means return all)
+    std::string occasion;          // Desired occasion (e.g. "Casual", "Formal", or empty for any)
+    std::string season;            // Desired season (e.g. "Summer", "Winter", or empty for any)
+    int maxResults = 10;           // Maximum recommendations to return (<= 0 means return all)
+    std::vector<int> anchorItemIds; // Optional clothing IDs: same-category = alternatives, cross-category = required anchors
 };
 
 /**
@@ -40,7 +42,8 @@ public:
      */
     static std::vector<Outfit> recommend(
         const WardrobeManager& manager,
-        const RecommendationCriteria& criteria = RecommendationCriteria{});
+        const RecommendationCriteria& criteria = RecommendationCriteria{},
+        const OutfitRatingManager* ratings = nullptr);
 
     /**
      * Calculates the compatibility score for a specific (Top, Bottom, Shoes) combination.
@@ -51,6 +54,16 @@ public:
     static int scoreOutfit(const Top* top, const Bottom* bottom, const Shoes* shoes,
                            const RecommendationCriteria& criteria,
                            std::vector<std::string>& reasons);
+
+    /**
+     * Validates that a (Top, Bottom, Shoes) combination satisfies occasion/season
+     * constraints, passes subtype compatibility (no severe mismatches), and meets
+     * the minimum pre-rating compatibility score (>= 40).
+     */
+    static bool isValidCombination(const Top* top, const Bottom* bottom, const Shoes* shoes,
+                                   const RecommendationCriteria& criteria,
+                                   int& outCompatibilityScore,
+                                   std::vector<std::string>& reasons);
 
     /**
      * Evaluates top and bottom color harmony.

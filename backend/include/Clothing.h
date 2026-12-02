@@ -25,6 +25,17 @@ public:
     const std::string& getColor() const;
     const TagList& getOccasions() const;
     const TagList& getSeasons() const;
+    const std::string& getImagePath() const;
+    void setImagePath(std::string imagePath);
+    const std::string& getFrontImagePath() const;
+    void setFrontImagePath(std::string imagePath);
+    const std::string& getBackImagePath() const;
+    void setBackImagePath(std::string imagePath);
+    const std::string& getMaterial() const;
+    void setMaterial(std::string material);
+
+    bool isFavorite() const;
+    void setFavorite(bool favorite);
 
     virtual std::string getType() const = 0;
 
@@ -38,6 +49,10 @@ private:
     std::string color_;
     TagList occasions_;
     TagList seasons_;
+    std::string imagePath_;
+    std::string backImagePath_;
+    std::string material_;
+    bool favorite_ = false;
 
     static std::size_t liveCount_;
 };

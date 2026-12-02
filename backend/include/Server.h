@@ -1,10 +1,17 @@
 #pragma once
 
 #include "CSVRepository.h"
+#include "ImageStorage.h"
+#include "InspirationBoard.h"
+#include "OccasionManager.h"
+#include "OutfitRating.h"
+#include "PinterestService.h"
+#include "SavedOutfit.h"
 #include "WardrobeManager.h"
 
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <string>
 
 namespace smartwardrobe {
@@ -14,7 +21,8 @@ namespace smartwardrobe {
  *
  * Listens on loopback (127.0.0.1:18080) by default.
  * Provides CORS headers, robust JSON error handling, automatic demo seeding,
- * and reliable persistence across mutations and restarts.
+ * image upload/serving, custom outfits, custom occasions, inspiration boards,
+ * optional Gemini AI integration, and reliable persistence across mutations.
  */
 class Server {
 public:
@@ -31,7 +39,8 @@ public:
 
     /**
      * Initializes storage by loading dataFilePath if it exists,
-     * or seeding from demo_wardrobe.csv if dataFilePath does not yet exist.
+     * or seeding from demo_wardrobe.csv if dataFilePath does not yet exist,
+     * then initializes occasions, saved outfits, inspiration boards, and upload directories.
      *
      * @param error Optional pointer to receive error description on failure.
      * @return true if initialized, false if existing file is corrupted.
@@ -61,11 +70,57 @@ private:
     std::atomic<bool> running_{false};
     uintptr_t listenSocket_{0};
 
+    ImageStorage imageStorage_;
+    OutfitManager outfitManager_;
+    OccasionManager occasionManager_;
+    BoardManager boardManager_;
+    OutfitRatingManager ratingManager_;
+    PinterestService pinterestService_;
+
+    void configureStoragePaths();
     bool persistWardrobe(std::string* error = nullptr);
     int assignNextId() const;
 
     void handleClient(uintptr_t clientSocket);
     std::string processRequest(const std::string& rawRequest);
+
+    std::string handleClothesRoutes(
+        const std::string& method,
+        const std::string& routePath,
+        const std::string& queryString,
+        const std::map<std::string, std::string>& headers,
+        const std::string& body);
+
+    std::string handleOutfitsRoutes(
+        const std::string& method,
+        const std::string& routePath,
+        const std::string& queryString,
+        const std::string& body);
+
+    std::string handleOccasionsRoutes(
+        const std::string& method,
+        const std::string& routePath,
+        const std::string& body);
+
+    std::string handleBoardsRoutes(
+        const std::string& method,
+        const std::string& routePath,
+        const std::map<std::string, std::string>& headers,
+        const std::string& body);
+
+    std::string handleAiRoutes(
+        const std::string& method,
+        const std::string& routePath,
+        const std::map<std::string, std::string>& headers,
+        const std::string& body);
+
+    std::string handlePinterestRoutes(
+        const std::string& method,
+        const std::string& routePath,
+        const std::string& queryString);
+
+    void propagateOccasionRename(const std::string& oldName, const std::string& newName);
+    void propagateOccasionDelete(const std::string& occasionName);
 };
 
 } // namespace smartwardrobe

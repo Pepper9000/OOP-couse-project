@@ -1,7 +1,9 @@
 #include "CSVRepository.h"
 #include "ClothingFactory.h"
+#include "ImageStorage.h"
 
 #include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -12,28 +14,10 @@ namespace smartwardrobe {
 
 namespace {
 
-std::string trim(const std::string& str) {
-    auto start = str.find_first_not_of(" \t\r\n");
-    if (start == std::string::npos) {
-        return "";
-    }
-    auto end = str.find_last_not_of(" \t\r\n");
-    return str.substr(start, end - start + 1);
-}
-
-std::string toLower(const std::string& str) {
-    std::string lower = str;
-    for (char& c : lower) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    return lower;
-}
-
 struct CSVParseResult {
     bool success;
     std::string error;
-    std::vector<std::vector<std::string>> records;
-    std::vector<int> recordLines;
+    CSVTable table;
 };
 
 CSVParseResult parseCSVStream(std::istream& in) {
@@ -105,8 +89,8 @@ CSVParseResult parseCSVStream(std::istream& in) {
                 fieldIsEmpty = true;
 
                 if (currentRecord.size() > 1 || !currentRecord[0].empty()) {
-                    result.records.push_back(std::move(currentRecord));
-                    result.recordLines.push_back(recordStartLine);
+                    result.table.records.push_back(std::move(currentRecord));
+                    result.table.recordLines.push_back(recordStartLine);
                 }
                 currentRecord.clear();
                 ++currentLine;
@@ -117,8 +101,8 @@ CSVParseResult parseCSVStream(std::istream& in) {
                 fieldIsEmpty = true;
 
                 if (currentRecord.size() > 1 || !currentRecord[0].empty()) {
-                    result.records.push_back(std::move(currentRecord));
-                    result.recordLines.push_back(recordStartLine);
+                    result.table.records.push_back(std::move(currentRecord));
+                    result.table.recordLines.push_back(recordStartLine);
                 }
                 currentRecord.clear();
                 ++currentLine;
@@ -139,8 +123,8 @@ CSVParseResult parseCSVStream(std::istream& in) {
     if (!fieldIsEmpty || !currentField.empty() || !currentRecord.empty()) {
         currentRecord.push_back(currentField);
         if (currentRecord.size() > 1 || !currentRecord[0].empty()) {
-            result.records.push_back(std::move(currentRecord));
-            result.recordLines.push_back(recordStartLine);
+            result.table.records.push_back(std::move(currentRecord));
+            result.table.recordLines.push_back(recordStartLine);
         }
     }
 
@@ -154,6 +138,91 @@ CSVParseResult parseCSVStream(std::istream& in) {
 }
 
 } // namespace
+
+std::string CSVRepository::trim(const std::string& str) {
+    auto start = str.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) {
+        return "";
+    }
+    auto end = str.find_last_not_of(" \t\r\n");
+    return str.substr(start, end - start + 1);
+}
+
+std::string CSVRepository::toLower(const std::string& str) {
+    std::string lower = str;
+    for (char& c : lower) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return lower;
+}
+
+bool CSVRepository::parseCSVFile(const std::string& filePath, CSVTable& table, std::string* error) {
+    std::ifstream in(filePath.c_str());
+    if (!in.is_open()) {
+        if (error) {
+            *error = "Cannot open file for reading: " + filePath;
+        }
+        return false;
+    }
+
+    CSVParseResult parsed = parseCSVStream(in);
+    if (!parsed.success) {
+        if (error) {
+            *error = parsed.error;
+        }
+        return false;
+    }
+
+    if (parsed.table.records.empty()) {
+        if (error) {
+            *error = "CSV file is empty: header row missing";
+        }
+        return false;
+    }
+
+    table = std::move(parsed.table);
+    return true;
+}
+
+bool CSVRepository::writeFileAtomic(const std::string& filePath, const std::string& content, std::string* error) {
+    std::string tempPath = filePath + ".tmp";
+    {
+        std::ofstream out(tempPath.c_str(), std::ios::binary);
+        if (!out.is_open()) {
+            if (error) {
+                *error = "Cannot open file for writing: " + filePath;
+            }
+            return false;
+        }
+        out.write(content.data(), static_cast<std::streamsize>(content.size()));
+        if (!out.good()) {
+            if (error) {
+                *error = "Failed writing data to: " + tempPath;
+            }
+            out.close();
+            std::remove(tempPath.c_str());
+            return false;
+        }
+        out.close();
+        if (out.fail()) {
+            if (error) {
+                *error = "Failed closing temporary file: " + tempPath;
+            }
+            std::remove(tempPath.c_str());
+            return false;
+        }
+    }
+
+    std::remove(filePath.c_str());
+    if (std::rename(tempPath.c_str(), filePath.c_str()) != 0) {
+        if (error) {
+            *error = "Failed replacing destination file with updated state: " + filePath;
+        }
+        std::remove(tempPath.c_str());
+        return false;
+    }
+    return true;
+}
 
 CSVRepository::CSVRepository(std::string filePath)
     : filePath_(std::move(filePath)) {}
@@ -253,7 +322,7 @@ bool CSVRepository::save(const WardrobeManager& manager, const std::string& file
         return false;
     }
 
-    out << "id,subtype,color,occasions,seasons\n";
+    out << "id,subtype,color,occasions,seasons,image_path,back_image_path,material,favorite\n";
 
     for (const auto& item : manager.getItems()) {
         if (!item) {
@@ -263,7 +332,11 @@ bool CSVRepository::save(const WardrobeManager& manager, const std::string& file
             << escapeCSVField(item->getSubtype()) << ","
             << escapeCSVField(item->getColor()) << ","
             << escapeCSVField(joinTags(item->getOccasions())) << ","
-            << escapeCSVField(joinTags(item->getSeasons())) << "\n";
+            << escapeCSVField(joinTags(item->getSeasons())) << ","
+            << escapeCSVField(item->getFrontImagePath()) << ","
+            << escapeCSVField(item->getBackImagePath()) << ","
+            << escapeCSVField(item->getMaterial()) << ","
+            << (item->isFavorite() ? "1" : "0") << "\n";
     }
 
     if (!out.good()) {
@@ -285,36 +358,22 @@ bool CSVRepository::save(const WardrobeManager& manager, const std::string& file
 }
 
 bool CSVRepository::load(const std::string& filePath, WardrobeManager& manager, std::string* error) {
-    std::ifstream in(filePath.c_str());
-    if (!in.is_open()) {
-        if (error) {
-            *error = "Cannot open file for reading: " + filePath;
-        }
+    CSVTable table;
+    if (!parseCSVFile(filePath, table, error)) {
         return false;
     }
 
-    CSVParseResult parsed = parseCSVStream(in);
-    if (!parsed.success) {
-        if (error) {
-            *error = parsed.error;
-        }
-        return false;
-    }
-
-    if (parsed.records.empty()) {
-        if (error) {
-            *error = "CSV file is empty: header row missing";
-        }
-        return false;
-    }
-
-    const auto& header = parsed.records[0];
+    const auto& header = table.records[0];
     int idIdx = -1;
     int typeIdx = -1;
     int subtypeIdx = -1;
     int colorIdx = -1;
     int occasionsIdx = -1;
     int seasonsIdx = -1;
+    int imageIdx = -1;
+    int backImageIdx = -1;
+    int materialIdx = -1;
+    int favoriteIdx = -1;
 
     for (std::size_t i = 0; i < header.size(); ++i) {
         std::string col = toLower(trim(header[i]));
@@ -330,6 +389,14 @@ bool CSVRepository::load(const std::string& filePath, WardrobeManager& manager, 
             occasionsIdx = static_cast<int>(i);
         } else if (col == "seasons" || col == "season") {
             seasonsIdx = static_cast<int>(i);
+        } else if (col == "image_path" || col == "imagepath" || col == "image" || col == "front_image_path") {
+            imageIdx = static_cast<int>(i);
+        } else if (col == "back_image_path" || col == "backimagepath" || col == "back_image") {
+            backImageIdx = static_cast<int>(i);
+        } else if (col == "material") {
+            materialIdx = static_cast<int>(i);
+        } else if (col == "favorite" || col == "is_favorite" || col == "isfavorite") {
+            favoriteIdx = static_cast<int>(i);
         }
     }
 
@@ -352,12 +419,12 @@ bool CSVRepository::load(const std::string& filePath, WardrobeManager& manager, 
     }
 
     std::vector<std::unique_ptr<Clothing>> staging;
-    staging.reserve(parsed.records.size() > 1 ? parsed.records.size() - 1 : 0);
+    staging.reserve(table.records.size() > 1 ? table.records.size() - 1 : 0);
     std::set<int> seenFileIds;
 
-    for (std::size_t i = 1; i < parsed.records.size(); ++i) {
-        const auto& row = parsed.records[i];
-        int lineNum = parsed.recordLines[i];
+    for (std::size_t i = 1; i < table.records.size(); ++i) {
+        const auto& row = table.records[i];
+        int lineNum = table.recordLines[i];
 
         if (row.size() != header.size()) {
             if (error) {
@@ -453,6 +520,44 @@ bool CSVRepository::load(const std::string& filePath, WardrobeManager& manager, 
                 *error = "Line " + std::to_string(lineNum) + ": Failed to instantiate item for subtype '" + subtype + "'";
             }
             return false;
+        }
+
+        if (imageIdx != -1) {
+            std::string img = trim(row[imageIdx]);
+            if (!img.empty()) {
+                if (!ImageStorage::isSafeRelativePath(img)) {
+                    if (error) {
+                        *error = "Line " + std::to_string(lineNum) + ": Invalid or unsafe front image path (base64/data URIs are not permitted)";
+                    }
+                    return false;
+                }
+                item->setFrontImagePath(std::move(img));
+            }
+        }
+
+        if (backImageIdx != -1) {
+            std::string backImg = trim(row[backImageIdx]);
+            if (!backImg.empty()) {
+                if (!ImageStorage::isSafeRelativePath(backImg)) {
+                    if (error) {
+                        *error = "Line " + std::to_string(lineNum) + ": Invalid or unsafe back image path (base64/data URIs are not permitted)";
+                    }
+                    return false;
+                }
+                item->setBackImagePath(std::move(backImg));
+            }
+        }
+
+        if (materialIdx != -1) {
+            std::string mat = trim(row[materialIdx]);
+            if (!mat.empty()) {
+                item->setMaterial(std::move(mat));
+            }
+        }
+
+        if (favoriteIdx != -1) {
+            std::string favStr = toLower(trim(row[favoriteIdx]));
+            item->setFavorite(favStr == "1" || favStr == "true" || favStr == "yes");
         }
 
         staging.push_back(std::move(item));

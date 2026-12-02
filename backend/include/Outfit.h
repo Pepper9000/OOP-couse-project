@@ -36,7 +36,11 @@ public:
     const Shoes* getShoes() const;
 
     int getScore() const;
+    int getRankScore() const;
+    void setRankScore(int rankScore);
     const std::vector<std::string>& getReasons() const;
+    int getUserRating() const;
+    void setUserRating(int rating);
 
     /**
      * UI / REST friendly descriptions formatted as "<Color> <Subtype>",
@@ -51,7 +55,9 @@ private:
     const Bottom* bottom_;
     const Shoes* shoes_;
     int score_;
+    int rankScore_ = 0;
     std::vector<std::string> reasons_;
+    int userRating_ = 0;
 };
 
 } // namespace smartwardrobe

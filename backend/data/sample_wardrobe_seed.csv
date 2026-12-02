@@ -1,0 +1,10 @@
+id,subtype,color,occasions,seasons,image_path,back_image_path,material,favorite
+1,T-Shirt,White,Casual|Active,All Season,clothes/sample_tshirt_template.jpg,,Cotton,0
+2,Shirt,Blue,Formal|Smart Casual,All Season,clothes/sample_shirt_blue.jpg,,Cotton,0
+3,Shirt,Red,Smart Casual|Party,All Season,clothes/sample_shirt_menswear.jpg,,Cotton,0
+4,Sweater,Navy,Casual|Smart Casual,Winter,clothes/sample_sweater_knit.jpg,,Cotton,0
+5,Jeans,Black,Casual|Smart Casual|Party,All Season,clothes/sample_jeans_dior.jpg,,Denim,0
+6,Trousers,Grey,Formal|Smart Casual,All Season|Winter,clothes/sample_trousers_menswear.jpg,,Wool,0
+7,Sneakers,White,Casual|Active,All Season,clothes/sample_sneakers_white.jpg,,Leather,0
+8,Boots,Brown,Casual|Smart Casual,Winter|Monsoon,clothes/sample_boots_brown.jpg,,Suede,0
+9,Formal Shoes,Black,Formal|Smart Casual|Party,All Season,clothes/sample_oxfords_black.webp,,Leather,0

@@ -22,8 +22,24 @@ cmake-build-*/
 *.temp
 *~
 
+# Local environment secrets and DPAPI-encrypted OAuth tokens
+.env
+.env.*
+!.env.example
+*.dpapi
+backend/data/.secrets/
+
 # Temporary test data files (preserves backend/data/demo_wardrobe.csv)
 temp_integration_test.csv
 backend/data/test_api_temp_wardrobe.csv
+backend/data/test_api_temp_wardrobe_outfits.csv
+backend/data/test_api_temp_wardrobe_occasions.csv
+backend/data/test_api_temp_wardrobe_boards.json
+backend/data/test_api_temp_wardrobe_uploads/
 backend/data/test_persist_check.csv
 backend/data/wardrobe.csv
+backend/data/outfits.csv
+backend/data/occasions.csv
+backend/data/ratings.csv
+backend/data/boards.json
+backend/data/uploads/

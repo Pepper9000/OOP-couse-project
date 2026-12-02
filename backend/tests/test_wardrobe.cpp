@@ -266,6 +266,117 @@ void testLiveCountAndRAII() {
     TEST_ASSERT(Clothing::liveCount() == initialLive, "liveCount should return to initialLive after manager destruction");
 }
 
+void testDuplicateItemPrevention() {
+    std::cout << "Running testDuplicateItemPrevention..." << std::endl;
+
+    WardrobeManager manager;
+
+    // 1. Initial item insertion
+    auto item1 = ClothingFactory::create("T-Shirt", 1, "White", {"Casual"}, {"Summer"});
+    TEST_ASSERT(manager.addItem(std::move(item1)), "Adding initial T-Shirt White should succeed");
+    TEST_ASSERT(manager.size() == 1, "Manager size should be 1");
+
+    // 2. Duplicate insertion with exact attributes and same tags
+    auto dupExact = ClothingFactory::create("T-Shirt", 2, "White", {"Casual"}, {"Summer"});
+    TEST_ASSERT(manager.hasDuplicate(*dupExact), "hasDuplicate should be true for exact duplicate");
+    TEST_ASSERT(!manager.addItem(std::move(dupExact)), "addItem should reject exact duplicate");
+    TEST_ASSERT(manager.size() == 1, "Manager size must remain 1 after duplicate rejection");
+
+    // 3. Duplicate insertion with DIFFERENT occasion and season tags (tags must not determine item identity)
+    auto dupDifferentTags = ClothingFactory::create("T-Shirt", 3, "White", {"Formal", "Party"}, {"Winter", "Monsoon"});
+    TEST_ASSERT(manager.hasDuplicate(*dupDifferentTags), "hasDuplicate should be true despite different tags");
+    TEST_ASSERT(!manager.addItem(std::move(dupDifferentTags)), "addItem should reject duplicate even with different tags");
+    TEST_ASSERT(manager.size() == 1, "Manager size must remain 1");
+
+    // 4. Distinct colours
+    auto distinctColor1 = ClothingFactory::create("T-Shirt", 4, "Black", {"Casual"}, {"Summer"});
+    TEST_ASSERT(!manager.hasDuplicate(*distinctColor1), "hasDuplicate should be false for distinct color Black");
+    TEST_ASSERT(manager.addItem(std::move(distinctColor1)), "addItem should succeed for distinct color Black");
+    TEST_ASSERT(manager.size() == 2, "Manager size should now be 2");
+
+    auto distinctColor2 = ClothingFactory::create("T-Shirt", 5, "Blue", {"Casual"}, {"Summer"});
+    TEST_ASSERT(!manager.hasDuplicate(*distinctColor2), "hasDuplicate should be false for distinct color Blue");
+    TEST_ASSERT(manager.addItem(std::move(distinctColor2)), "addItem should succeed for distinct color Blue");
+    TEST_ASSERT(manager.size() == 3, "Manager size should now be 3");
+
+    // 5. Distinct subtypes (same category Top, same color White, but distinct subtype)
+    auto distinctSubtype1 = ClothingFactory::create("Hoodie", 6, "White", {"Casual"}, {"Winter"});
+    TEST_ASSERT(!manager.hasDuplicate(*distinctSubtype1), "hasDuplicate should be false for distinct subtype Hoodie");
+    TEST_ASSERT(manager.addItem(std::move(distinctSubtype1)), "addItem should succeed for distinct subtype Hoodie");
+    TEST_ASSERT(manager.size() == 4, "Manager size should now be 4");
+
+    auto distinctSubtype2 = ClothingFactory::create("Sweater", 7, "White", {"Casual"}, {"Winter"});
+    TEST_ASSERT(!manager.hasDuplicate(*distinctSubtype2), "hasDuplicate should be false for distinct subtype Sweater");
+    TEST_ASSERT(manager.addItem(std::move(distinctSubtype2)), "addItem should succeed for distinct subtype Sweater");
+    TEST_ASSERT(manager.size() == 5, "Manager size should now be 5");
+
+    // Distinct category (Bottom Jeans White vs Top T-Shirt White)
+    auto distinctCategory = ClothingFactory::create("Jeans", 8, "White", {"Casual"}, {"All Season"});
+    TEST_ASSERT(!manager.hasDuplicate(*distinctCategory), "hasDuplicate should be false for Bottom Jeans White");
+    TEST_ASSERT(manager.addItem(std::move(distinctCategory)), "addItem should succeed for Bottom Jeans White");
+    TEST_ASSERT(manager.size() == 6, "Manager size should now be 6");
+
+    // 6. Case-insensitive matching and whitespace trimming
+    // hasDuplicate(category, subtype, color) directly
+    TEST_ASSERT(manager.hasDuplicate("TOP", "T-SHIRT", "WHITE"),
+                "hasDuplicate should match uppercase attributes");
+    TEST_ASSERT(manager.hasDuplicate("  top  ", "   t-shirt   ", "  white \t\r\n"),
+                "hasDuplicate should match lowercase and whitespace-padded attributes");
+    TEST_ASSERT(manager.hasDuplicate("Top", "T-Shirt", "  White  "),
+                "hasDuplicate should match padded color");
+    TEST_ASSERT(manager.hasDuplicate("Top", "t-shirt", "WHITE"),
+                "hasDuplicate should match mixed casing");
+    TEST_ASSERT(manager.hasDuplicate("SHOES", "SNEAKERS", "WHITE") == false,
+                "hasDuplicate should return false for nonexistent Shoes Sneakers White");
+
+    // Clothing item with whitespace-padded / case-varied color
+    auto dupPaddedColor = ClothingFactory::create("T-Shirt", 9, "  white  ", {"Casual"}, {"Summer"});
+    TEST_ASSERT(manager.hasDuplicate(*dupPaddedColor), "hasDuplicate should be true for padded color");
+    TEST_ASSERT(!manager.addItem(std::move(dupPaddedColor)), "addItem should reject padded whitespace color duplicate");
+    TEST_ASSERT(manager.size() == 6, "Manager size must remain 6");
+
+    auto dupCaseColor = ClothingFactory::create("T-Shirt", 10, "WHITE", {"Casual"}, {"Summer"});
+    TEST_ASSERT(manager.hasDuplicate(*dupCaseColor), "hasDuplicate should be true for uppercase color");
+    TEST_ASSERT(!manager.addItem(std::move(dupCaseColor)), "addItem should reject uppercase color duplicate");
+    TEST_ASSERT(manager.size() == 6, "Manager size must remain 6");
+
+    // 7. Duplicate updates
+    // Update Item 1 (T-Shirt White) keeping its own attributes but updating occasions and seasons
+    // Exclude item 1's own ID from duplicate detection
+    auto updateItem1Same = ClothingFactory::create("T-Shirt", 1, "White", {"Active", "Party"}, {"All Season"});
+    TEST_ASSERT(!manager.hasDuplicate(*updateItem1Same, 1),
+                "hasDuplicate excluding item 1's ID should return false for its own attributes");
+    TEST_ASSERT(manager.updateItem(std::move(updateItem1Same)),
+                "updateItem on item 1 with same category/subtype/color should succeed");
+    TEST_ASSERT(manager.findById(1)->getOccasions().size() == 2, "Item 1 occasions should be updated");
+
+    // Update Item 1 to a new unique color "Navy"
+    auto updateItem1NewColor = ClothingFactory::create("T-Shirt", 1, "Navy", {"Casual"}, {"Summer"});
+    TEST_ASSERT(manager.updateItem(std::move(updateItem1NewColor)),
+                "updateItem on item 1 to un-taken color Navy should succeed");
+    TEST_ASSERT(manager.findById(1)->getColor() == "Navy", "Item 1 color should now be Navy");
+
+    // Attempt to update Item 4 (T-Shirt Black) to "Navy" (which now conflicts with Item 1)
+    auto updateItem4Conflict = ClothingFactory::create("T-Shirt", 4, "Navy", {"Casual"}, {"Summer"});
+    TEST_ASSERT(manager.hasDuplicate(*updateItem4Conflict, 4),
+                "hasDuplicate excluding item 4 should be true when conflicting with item 1");
+    TEST_ASSERT(!manager.updateItem(std::move(updateItem4Conflict)),
+                "updateItem should fail when updating to duplicate another item");
+    TEST_ASSERT(manager.findById(4)->getColor() == "Black", "Item 4 color should remain Black");
+
+    // Attempt to update Item 4 to "  NAVY  " (case/whitespace conflict with Item 1)
+    auto updateItem4CaseConflict = ClothingFactory::create("T-Shirt", 4, "  NAVY  ", {"Casual"}, {"Summer"});
+    TEST_ASSERT(manager.hasDuplicate(*updateItem4CaseConflict, 4),
+                "hasDuplicate should be true for case/whitespace conflicting update");
+    TEST_ASSERT(!manager.updateItem(std::move(updateItem4CaseConflict)),
+                "updateItem should fail for case/whitespace duplicate");
+    TEST_ASSERT(manager.findById(4)->getColor() == "Black", "Item 4 color should remain Black");
+
+    // Updating a non-existent item ID still fails
+    auto ghost = ClothingFactory::create("T-Shirt", 9999, "Orange", {"Casual"}, {"Summer"});
+    TEST_ASSERT(!manager.updateItem(std::move(ghost)), "updateItem on nonexistent ID should fail");
+}
+
 int main() {
     std::cout << "========================================" << std::endl;
     std::cout << "Smart Wardrobe - Phase 1 Test Suite" << std::endl;
@@ -279,6 +390,7 @@ int main() {
     testManagerEdgeCases();
     testManagerFiltering();
     testLiveCountAndRAII();
+    testDuplicateItemPrevention();
 
     std::cout << "========================================" << std::endl;
     std::cout << "Summary: " << passCount << " / " << testCount << " assertions passed." << std::endl;

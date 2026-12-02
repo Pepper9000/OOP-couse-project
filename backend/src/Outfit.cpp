@@ -11,6 +11,7 @@ Outfit::Outfit(const Top* top, const Bottom* bottom, const Shoes* shoes,
       bottom_(bottom),
       shoes_(shoes),
       score_(std::max(0, std::min(100, score))),
+      rankScore_(score_),
       reasons_(std::move(reasons)) {}
 
 const Top* Outfit::getTop() const {
@@ -29,8 +30,24 @@ int Outfit::getScore() const {
     return score_;
 }
 
+int Outfit::getRankScore() const {
+    return rankScore_;
+}
+
+void Outfit::setRankScore(int rankScore) {
+    rankScore_ = rankScore;
+}
+
 const std::vector<std::string>& Outfit::getReasons() const {
     return reasons_;
+}
+
+int Outfit::getUserRating() const {
+    return userRating_;
+}
+
+void Outfit::setUserRating(int rating) {
+    userRating_ = rating;
 }
 
 std::string Outfit::getTopDescription() const {

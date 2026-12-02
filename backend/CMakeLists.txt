@@ -13,10 +13,21 @@ add_library(smart_wardrobe_domain
     src/Outfit.cpp
     src/RecommendationEngine.cpp
     src/JsonSerialization.cpp
+    src/ImageStorage.cpp
+    src/SavedOutfit.cpp
+    src/OutfitRating.cpp
+    src/OccasionManager.cpp
+    src/InspirationBoard.cpp
+    src/GeminiService.cpp
+    src/HttpClient.cpp
+    src/PinterestService.cpp
 )
 
 target_include_directories(smart_wardrobe_domain PUBLIC include)
 target_compile_features(smart_wardrobe_domain PUBLIC cxx_std_17)
+if(WIN32)
+    target_link_libraries(smart_wardrobe_domain PUBLIC wininet crypt32)
+endif()
 
 add_executable(smart_wardrobe_server
     src/main.cpp
@@ -25,7 +36,7 @@ add_executable(smart_wardrobe_server
 target_link_libraries(smart_wardrobe_server PRIVATE smart_wardrobe_domain)
 target_include_directories(smart_wardrobe_server PRIVATE include)
 if(WIN32)
-    target_link_libraries(smart_wardrobe_server PRIVATE ws2_32)
+    target_link_libraries(smart_wardrobe_server PRIVATE ws2_32 wininet crypt32)
 endif()
 
 enable_testing()

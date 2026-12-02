@@ -46,11 +46,39 @@ public:
      * Rejection conditions:
      * - `item` is nullptr (returns false).
      * - An item with the same ID already exists (returns false).
+     * - A duplicate item with matching category, subtype, and color exists (returns false).
      *
      * @param item std::unique_ptr<Clothing> to take ownership of.
-     * @return true if added successfully, false if null or duplicate ID.
+     * @return true if added successfully, false if null, duplicate ID, or duplicate item.
      */
     bool addItem(std::unique_ptr<Clothing> item);
+
+    /**
+     * Checks if a duplicate item already exists in the wardrobe.
+     * Two items are duplicates when their category, subtype, and color match,
+     * case-insensitively and after trimming whitespace.
+     * Occasion and season tags do not determine item identity.
+     *
+     * @param item The Clothing item to check.
+     * @param excludeId Optional ID to exclude from duplicate detection (e.g. during update).
+     * @return true if duplicate exists, false otherwise.
+     */
+    bool hasDuplicate(const Clothing& item, int excludeId = -1) const;
+    bool hasDuplicate(const Clothing* item, int excludeId = -1) const;
+
+    /**
+     * Checks if a duplicate item already exists in the wardrobe by attributes.
+     *
+     * @param category Clothing category ("Top", "Bottom", "Shoes").
+     * @param subtype Clothing subtype (e.g. "T-Shirt", "Jeans").
+     * @param color Clothing color (e.g. "White", "Blue").
+     * @param excludeId Optional ID to exclude from duplicate detection.
+     * @return true if duplicate exists, false otherwise.
+     */
+    bool hasDuplicate(const std::string& category,
+                      const std::string& subtype,
+                      const std::string& color,
+                      int excludeId = -1) const;
 
     /**
      * Finds an item by its unique ID.
@@ -81,9 +109,11 @@ public:
      * Rejection conditions:
      * - `newItem` is nullptr (returns false).
      * - No item with `newItem->getId()` exists in the wardrobe (returns false).
+     * - A duplicate item with matching category, subtype, and color exists,
+     *   excluding the item being updated (returns false).
      *
      * @param newItem std::unique_ptr<Clothing> with matching ID to replace the existing one.
-     * @return true if updated, false if null or ID not found.
+     * @return true if updated, false if null, ID not found, or duplicate exists.
      */
     bool updateItem(std::unique_ptr<Clothing> newItem);
 

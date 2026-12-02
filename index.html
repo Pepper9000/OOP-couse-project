@@ -1,78 +1,513 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Smart Wardrobe</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Alata&family=Playfair:ital,opsz,wght@0,5..1200,400..600;1,5..1200,400..600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <aside class="side">
-    <h1 class="brand">Smart Wardrobe</h1>
-    <nav id="nav">
-      <button data-view="dashboard">Dashboard</button>
-      <button data-view="wardrobe">Wardrobe</button>
-      <button data-view="add">Add clothing</button>
-      <button data-view="recommend">Outfits</button>
-    </nav>
-    <p id="health" class="health">Checking backend...</p>
-  </aside>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="header-row header-row-top">
+        <div class="header-inner header-top-inner">
+          <button type="button" class="brand-link" data-view="dashboard" aria-label="Smart Wardrobe Archive Home">
+            <span class="brand-wordmark">Smart Wardrobe</span>
+            <span class="brand-sub">Dark Archive</span>
+          </button>
 
-  <main>
-    <section id="view-dashboard" hidden>
-      <h2>Dashboard</h2>
-      <div class="stats" id="stats"></div>
-      <div class="row-head"><h3>Recently added</h3></div>
-      <div id="recent" class="grid"></div>
-      <div class="row-head"><h3>Favourite outfits</h3></div>
-      <div id="favs" class="grid"></div>
-      <button class="primary" data-go="recommend">Get outfit ideas</button>
-    </section>
+          <div class="header-right">
+            <span id="rod-status" class="mono-status header-sec-status">Rods Active · Scroll to Rotate</span>
+            <span id="header-archive-count" class="mono-status header-pri-status">Loading archive...</span>
+            <span id="health" class="health">Checking backend...</span>
+            <button type="button" id="header-add-btn" class="primary small header-add-btn" data-go="add">+ Add Piece</button>
+            <a href="#destinations" id="jump-to-tabs-btn" class="jump-btn">Jump to Tabs</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-row header-row-nav">
+        <div class="header-inner header-nav-inner">
+          <nav id="nav" class="site-nav" aria-label="Primary">
+            <button type="button" data-view="dashboard">Archive</button>
+            <button type="button" data-view="wardrobe">Wardrobe</button>
+            <button type="button" data-view="add">Add Clothes</button>
+            <button type="button" data-view="recommend">Outfits</button>
+            <button type="button" data-view="boards">Boards</button>
+          </nav>
+        </div>
+      </div>
+      <div id="stage-progress" class="stage-progress" aria-hidden="true"></div>
+    </header>
+
+    <main id="main-content" class="main-root">
+      <section id="view-dashboard" class="archive-home" hidden>
+        <!-- Section 1: Twin Circular Hanging Rods Scroll Stage -->
+        <section id="stage" class="stage-section" aria-label="The Rotating Archive">
+          <div class="stage-viewport">
+            <div class="rail-wrap rail-left" aria-label="Left garment rail">
+              <div id="rod-left" class="rod-wheel">
+                <div class="rail-ring-inner" aria-hidden="true"></div>
+                <div id="rod-left-items" class="rod-items"></div>
+              </div>
+            </div>
+
+            <div class="rail-wrap rail-right" aria-label="Right garment rail">
+              <div id="rod-right" class="rod-wheel">
+                <div class="rail-ring-inner" aria-hidden="true"></div>
+                <div id="rod-right-items" class="rod-items"></div>
+              </div>
+            </div>
+
+            <div class="stage-center">
+              <span id="archive-rail-meta" class="mono-eyebrow">Connecting archive...</span>
+              <h1 class="stage-title">The Rotating Archive</h1>
+              <p id="archive-stage-copy" class="stage-copy">
+                Scroll to advance both hanging rods forward. Once the rails settle, choose where to step next.
+              </p>
+              <div id="archive-empty-cta" class="archive-empty-cta" hidden>
+                <p class="mono-eyebrow warn-text">Your wardrobe archive has no garments yet.</p>
+                <button type="button" class="primary" data-go="add">Add your first garment</button>
+              </div>
+              <a href="#destinations" class="scroll-cue" id="scroll-cue-link">
+                <span id="scroll-cue-label" class="mono-eyebrow sage">Scroll to rotate rails</span>
+                <svg class="scroll-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 5v14"/>
+                  <path d="m19 12-7 7-7-7"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Settled Destination Tabs (Wardrobe, Outfits, Add Clothes, Board) -->
+        <section id="destinations" class="destinations-section" aria-label="Archive destinations">
+          <div class="dest-header">
+            <div>
+              <span id="dest-eyebrow" class="mono-eyebrow">Rails Settled · Choose Destination</span>
+              <h2 class="dest-heading">Where would you like to go?</h2>
+            </div>
+            <span class="mono-eyebrow">4 Archive Spaces</span>
+          </div>
+
+          <div class="dest-grid" role="tablist" aria-label="Workspace destinations">
+            <button type="button" role="tab" id="tab-wardrobe" aria-selected="true" aria-controls="panel-wardrobe" data-tab-target="panel-wardrobe" class="dest-tab-btn is-active">
+              <div class="dest-card-top">
+                <span class="mono-eyebrow dest-step">01 · Tab</span>
+                <svg class="dest-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 7a2 2 0 1 0-2-2c0 1.5 2 2 2 3.5V10l8.5 5.4A1.5 1.5 0 0 1 19.7 18H4.3a1.5 1.5 0 0 1-.8-2.6L12 10"/>
+                </svg>
+              </div>
+              <div class="dest-card-body">
+                <h3 class="dest-title">Wardrobe</h3>
+                <p id="dest-desc-wardrobe" class="dest-desc">Browse, filter, and inspect your wardrobe pieces by season and occasion.</p>
+              </div>
+            </button>
+
+            <button type="button" role="tab" id="tab-outfits" aria-selected="false" aria-controls="panel-outfits" data-tab-target="panel-outfits" class="dest-tab-btn">
+              <div class="dest-card-top">
+                <span class="mono-eyebrow dest-step">02 · Tab</span>
+                <svg class="dest-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2 2 7l10 5 10-5-10-5Z"/>
+                  <path d="m2 17 10 5 10-5"/>
+                  <path d="m2 12 10 5 10-5"/>
+                </svg>
+              </div>
+              <div class="dest-card-body">
+                <h3 class="dest-title">Outfits</h3>
+                <p id="dest-desc-outfits" class="dest-desc">Generate outfit pairings, review compatibility scores, and rate looks.</p>
+              </div>
+            </button>
+
+            <button type="button" role="tab" id="tab-add" aria-selected="false" aria-controls="panel-add" data-tab-target="panel-add" class="dest-tab-btn">
+              <div class="dest-card-top">
+                <span class="mono-eyebrow dest-step">03 · Tab</span>
+                <svg class="dest-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M12 8v8"/>
+                  <path d="M8 12h8"/>
+                </svg>
+              </div>
+              <div class="dest-card-body">
+                <h3 class="dest-title">Add Clothes</h3>
+                <p id="dest-desc-add" class="dest-desc">Upload a required front photo, optional back photo, material, and tags.</p>
+              </div>
+            </button>
+
+            <button type="button" role="tab" id="tab-board" aria-selected="false" aria-controls="panel-board" data-tab-target="panel-board" class="dest-tab-btn">
+              <div class="dest-card-top">
+                <span class="mono-eyebrow dest-step">04 · Tab</span>
+                <svg class="dest-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="8" height="9" rx="1"/>
+                  <rect x="13" y="3" width="8" height="5" rx="1"/>
+                  <rect x="13" y="10" width="8" height="11" rx="1"/>
+                  <rect x="3" y="14" width="8" height="7" rx="1"/>
+                </svg>
+              </div>
+              <div class="dest-card-body">
+                <h3 class="dest-title">Board</h3>
+                <p id="dest-desc-board" class="dest-desc">Connect Pinterest OAuth for outfit inspiration or manage local boards.</p>
+              </div>
+            </button>
+          </div>
+
+          <!-- Active Tab Preview Strip -->
+          <div class="dest-preview-strip">
+            <div id="panel-wardrobe" role="tabpanel" aria-labelledby="tab-wardrobe" class="dest-panel">
+              <div>
+                <span class="mono-eyebrow sage">Selected · Wardrobe</span>
+                <p id="panel-wardrobe-summary" class="dest-panel-summary">Loading wardrobe counts from backend...</p>
+              </div>
+              <button type="button" class="primary dest-open-btn" data-dest-action="wardrobe">Open Wardrobe</button>
+            </div>
+
+            <div id="panel-outfits" role="tabpanel" aria-labelledby="tab-outfits" class="dest-panel" hidden>
+              <div>
+                <span class="mono-eyebrow sage">Selected · Outfits</span>
+                <p id="panel-outfits-summary" class="dest-panel-summary">Checking saved outfits and recommendation engines...</p>
+              </div>
+              <button type="button" class="primary dest-open-btn" data-dest-action="outfits">Open Outfits</button>
+            </div>
+
+            <div id="panel-add" role="tabpanel" aria-labelledby="tab-add" class="dest-panel" hidden>
+              <div>
+                <span class="mono-eyebrow sage">Selected · Add Clothes</span>
+                <p id="panel-add-summary" class="dest-panel-summary">Add a garment with a required front photo, optional back photo, material, and tags.</p>
+              </div>
+              <button type="button" class="primary dest-open-btn" data-dest-action="add">Add New Piece</button>
+            </div>
+
+            <div id="panel-board" role="tabpanel" aria-labelledby="tab-board" class="dest-panel" hidden>
+              <div>
+                <span class="mono-eyebrow sage">Selected · Board</span>
+                <p id="panel-board-summary" class="dest-panel-summary">Checking Pinterest connection status...</p>
+              </div>
+              <div class="dest-panel-actions">
+                <button type="button" class="primary dest-open-btn" data-dest-action="board">Open Pinterest Board</button>
+                <button type="button" class="dest-secondary-btn" data-dest-action="local-boards">Local Boards</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="archive-footer">
+          <div class="archive-footer-inner">
+            <span class="mono-eyebrow">Smart Wardrobe · Dark Archive</span>
+            <span id="archive-footer-meta" class="mono-eyebrow">Loading archive...</span>
+          </div>
+        </footer>
+      </section>
+
+      <div id="workspace-wrap" class="workspace" hidden>
 
     <section id="view-wardrobe" hidden>
-      <h2>Wardrobe</h2>
-      <div class="filters">
-        <input id="f-search" type="search" placeholder="Search by color, type or subtype" aria-label="Search">
-        <select id="f-type" aria-label="Type"></select>
-        <select id="f-subtype" aria-label="Subtype"></select>
-        <select id="f-color" aria-label="Color"></select>
-        <select id="f-occasion" aria-label="Occasion"></select>
-        <select id="f-season" aria-label="Season"></select>
+      <div class="view-head">
+        <div>
+          <span class="mono-eyebrow">01 · Full Archive</span>
+          <h2 class="view-title">Wardrobe</h2>
+        </div>
+        <p id="count" class="mono-eyebrow"></p>
       </div>
-      <p id="count" class="muted"></p>
-      <div id="wardrobe" class="grid"></div>
+      <div class="filters wardrobe-primary-bar">
+        <input id="f-search" type="search" placeholder="Search by color, type, subtype, or material" aria-label="Search wardrobe">
+        <div id="wardrobe-type-pills" class="type-pill-bar" role="group" aria-label="Quick category filter"></div>
+      </div>
+      <div class="filters wardrobe-secondary-bar">
+        <label>Type <select id="f-type" aria-label="Type"></select></label>
+        <label>Subtype <select id="f-subtype" aria-label="Subtype"></select></label>
+        <label>Color <select id="f-color" aria-label="Color"></select></label>
+        <label>Occasion <select id="f-occasion" aria-label="Occasion"></select></label>
+        <label>Season <select id="f-season" aria-label="Season"></select></label>
+      </div>
+      <div id="similar-panel" class="panel-box" hidden></div>
+      <div id="wardrobe" class="grid wardrobe-grid"></div>
     </section>
 
     <section id="view-add" hidden>
-      <h2 id="form-title">Add clothing</h2>
+      <div class="view-head">
+        <div>
+          <span id="add-eyebrow" class="mono-eyebrow">03 · New Garment Entry</span>
+          <h2 id="form-title" class="view-title">Add clothing</h2>
+        </div>
+        <button type="button" class="dest-secondary-btn" data-go="wardrobe">View Archive</button>
+      </div>
       <div id="form-error" class="error" role="alert" hidden></div>
-      <div class="form" id="item-form">
-        <label>Type <select id="i-type"></select></label>
-        <label>Subtype <select id="i-subtype"></select></label>
-        <label>Color <select id="i-color"></select></label>
-        <fieldset><legend>Occasion</legend><div class="chips" id="i-occasions"></div></fieldset>
-        <fieldset><legend>Season</legend><div class="chips" id="i-seasons"></div></fieldset>
-        <div class="actions">
-          <button class="primary" id="save-btn">Add to wardrobe</button>
-          <button id="cancel-btn" hidden>Cancel edit</button>
+      <div class="add-grid" id="item-form">
+        <div class="add-media-col">
+          <div class="add-card-box">
+            <span class="mono-eyebrow">Garment Photographs</span>
+            <div class="photo-grid">
+              <div class="photo-slot">
+                <label class="photo-dropzone" for="i-front-image">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                    <circle cx="12" cy="13" r="3"/>
+                  </svg>
+                  <span>Front photo (required for new items)</span>
+                  <span class="mono-eyebrow">JPEG, PNG, or WebP · up to 5 MB</span>
+                </label>
+                <input id="i-front-image" type="file" accept="image/jpeg,image/png,image/webp" class="file-input-compact">
+                <div id="i-front-preview" class="img-preview" hidden>
+                  <img id="i-front-thumb" alt="Front clothing preview">
+                  <button type="button" class="small" id="i-front-clear">Remove front</button>
+                </div>
+              </div>
+
+              <div class="photo-slot">
+                <label class="field-label" for="i-back-image">
+                  Back photo (optional, JPEG/PNG/WebP up to 5 MB)
+                </label>
+                <input id="i-back-image" type="file" accept="image/jpeg,image/png,image/webp">
+                <div id="i-back-preview" class="img-preview" hidden>
+                  <img id="i-back-thumb" alt="Back clothing preview">
+                  <button type="button" class="small" id="i-back-clear">Remove back</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ai-box">
+            <div class="ai-row">
+              <strong>AI attribute helper (Gemini, optional)</strong>
+              <span id="ai-badge" class="badge">Checking...</span>
+            </div>
+            <input id="ai-hint" type="text" placeholder="Optional description (e.g. navy cotton hoodie)">
+            <div class="actions">
+              <button type="button" id="ai-extract-btn">Extract attributes from photo/text</button>
+            </div>
+            <p class="muted" style="margin:0">
+              Privacy notice: Extracting attributes sends your selected garment front/back photo and optional description to the Gemini API.
+            </p>
+            <div id="ai-extract-msg" class="muted"></div>
+          </div>
+        </div>
+
+        <div class="add-meta-col">
+          <div class="add-card-box two-col-fields">
+            <label>Type <select id="i-type"></select></label>
+            <label>Subtype <select id="i-subtype"></select></label>
+          </div>
+
+          <div class="add-card-box two-col-fields">
+            <label>Color <select id="i-color"></select></label>
+            <label>
+              Material (optional)
+              <input id="i-material" type="text" list="material-options" maxlength="60" placeholder="Optional (e.g. Cotton, Denim, Wool, Linen)">
+              <datalist id="material-options">
+                <option value="Cotton"></option>
+                <option value="Denim"></option>
+                <option value="Wool"></option>
+                <option value="Linen"></option>
+                <option value="Polyester"></option>
+                <option value="Silk"></option>
+                <option value="Leather"></option>
+                <option value="Fleece"></option>
+                <option value="Nylon"></option>
+                <option value="Canvas"></option>
+              </datalist>
+            </label>
+          </div>
+
+          <div class="add-card-box">
+            <fieldset><legend>Occasion</legend><div class="chips" id="i-occasions"></div></fieldset>
+          </div>
+
+          <div class="add-card-box">
+            <fieldset><legend>Season</legend><div class="chips" id="i-seasons"></div></fieldset>
+          </div>
+
+          <div class="actions add-submit-row">
+            <button type="button" class="primary" id="save-btn">Add to wardrobe</button>
+            <button type="button" id="cancel-btn" hidden>Cancel edit</button>
+          </div>
         </div>
       </div>
     </section>
 
     <section id="view-recommend" hidden>
-      <h2>Outfits</h2>
-      <div class="filters">
-        <label>Occasion <select id="r-occasion"></select></label>
-        <label>Season <select id="r-season"></select></label>
-        <button class="primary" id="gen-btn">Generate outfits</button>
+      <div class="view-head">
+        <div>
+          <span class="mono-eyebrow">02 · Curated Pairings</span>
+          <h2 class="view-title">Outfits</h2>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Outfit sections">
+          <button type="button" class="tab on" data-otab="generate">Generate</button>
+          <button type="button" class="tab" data-otab="saved">Saved outfits</button>
+          <button type="button" class="tab" data-otab="occasions">Occasions</button>
+        </div>
       </div>
-      <div id="r-error" class="error" role="alert" hidden></div>
-      <div id="outfits" class="grid"></div>
+
+      <div id="otab-generate">
+        <div class="ai-box" id="pinterest-box">
+          <div class="ai-row">
+            <strong>1. Pinterest Inspiration Board (OAuth `boards:read`, `pins:read`)</strong>
+            <span id="pin-badge" class="badge warn">Checking...</span>
+          </div>
+          <div id="pin-setup-help" class="muted" hidden>
+            Pinterest OAuth is not configured on the server. Set <code>PINTEREST_CLIENT_ID</code> and <code>PINTEREST_CLIENT_SECRET</code> in your environment (see <code>.env.example</code> / <code>README.md</code>) and restart the server. Callback URI: <code id="pin-redirect-uri"></code>
+          </div>
+          <div class="actions" id="pin-auth-actions">
+            <button type="button" class="primary small" id="pin-connect-btn" hidden>Connect Pinterest</button>
+            <button type="button" class="small" id="pin-refresh-btn" hidden>Refresh token</button>
+            <button type="button" class="small danger" id="pin-disconnect-btn" hidden>Disconnect</button>
+          </div>
+          <div id="pin-board-controls" hidden>
+            <div class="filters" style="margin-bottom:.5rem">
+              <label style="flex:1 1 240px">
+                Pinterest board
+                <select id="pin-board-select"></select>
+              </label>
+              <button type="button" class="small" id="pin-reload-boards-btn">Reload boards</button>
+            </div>
+            <div id="pin-access-summary" class="muted"></div>
+            <div id="pin-preview-strip" class="pin-strip" hidden></div>
+          </div>
+        </div>
+
+        <div class="ai-box">
+          <div class="ai-row">
+            <strong>2. Generate Outfits (Gemini Free-Tier Primary + Rule-Based Fallback)</strong>
+            <span id="ai-badge-outfits" class="badge">Checking...</span>
+          </div>
+          <div class="filters outfit-controls-row">
+            <input id="ai-outfit-prompt" type="search" placeholder="Optional styling note (e.g. layered look for cool evening)">
+            <label>Occasion <select id="r-occasion"></select></label>
+            <label>Season <select id="r-season"></select></label>
+          </div>
+          <div id="gen-anchor-wrap" class="gen-anchor-wrap">
+            <div class="ai-row">
+              <label class="field-label" style="margin:0">Anchor pieces (optional)</label>
+              <button type="button" class="small" id="gen-clear-anchors-btn" hidden>Clear selection</button>
+            </div>
+            <p id="gen-anchor-hint" class="muted" style="margin:0">
+              Optional — choose pieces to build around, or leave blank to use your whole wardrobe.
+            </p>
+            <div id="gen-anchor-status" class="muted" aria-live="polite" style="margin:0"></div>
+            <div id="gen-items-picker" class="picker-grid" role="group" aria-describedby="gen-anchor-hint" aria-label="Optional anchor clothing items"></div>
+          </div>
+          <div class="filters" style="margin-bottom:0">
+            <label class="inline-check"><input type="checkbox" id="pin-include-images" checked> Include up to 4 Pin images</label>
+            <label class="inline-check"><input type="checkbox" id="pin-include-garment-images" checked> Include garment front/back photos</label>
+          </div>
+          <p class="muted" style="margin:0">
+            Privacy notice: Generating Pinterest-inspired outfits sends your wardrobe item attributes (category, subtype, color, material, occasions, seasons), uploaded garment front/back photos (when enabled), selected occasion/season, outfit rating history, and the selected Pinterest board's Pin details to the Gemini API. No unrelated account data is sent.
+          </p>
+          <div class="actions">
+            <button type="button" class="primary" id="ai-inspired-btn">Generate Pinterest + Gemini outfits</button>
+            <button type="button" id="gen-btn">Use rule-based fallback (offline)</button>
+          </div>
+        </div>
+
+        <div id="r-error" class="error" role="alert" hidden></div>
+        <div id="r-source-banner" class="source-banner" hidden></div>
+        <div id="outfits" class="outfit-list"></div>
+      </div>
+
+      <div id="otab-saved" hidden>
+        <div class="split-head">
+          <div class="filters" style="margin-bottom:0">
+            <label>Filter by occasion <select id="so-filter-occasion"></select></label>
+          </div>
+          <button class="primary" id="so-new-btn">Create custom outfit</button>
+        </div>
+        <div id="so-form-wrap" class="panel-box" hidden>
+          <h3 id="so-form-title">Create custom outfit</h3>
+          <div id="so-error" class="error" role="alert" hidden></div>
+          <div class="form-compact">
+            <label>Outfit name <input id="so-name" type="text" class="outfit-field-input" placeholder="e.g. Monday Office"></label>
+            <label>Notes / rationale (optional) <textarea id="so-notes" rows="2" class="outfit-notes-input" placeholder="Optional styling note"></textarea></label>
+            <fieldset>
+              <legend>Select wardrobe items (references existing IDs)</legend>
+              <div id="so-items-picker" class="picker-grid"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Occasion tags</legend>
+              <div class="chips" id="so-occasions"></div>
+            </fieldset>
+            <div class="actions">
+              <button class="primary" id="so-save-btn">Save outfit</button>
+              <button type="button" id="so-cancel-btn">Cancel</button>
+            </div>
+          </div>
+        </div>
+        <div id="saved-outfits" class="outfit-list"></div>
+        <div class="row-head"><h3>Favorite recommendations</h3></div>
+        <div id="favs" class="outfit-list"></div>
+      </div>
+
+      <div id="otab-occasions" hidden>
+        <div class="panel-box">
+          <h3>Manage occasions</h3>
+          <p class="muted">Create, rename, or remove occasions used across wardrobe items, saved outfits, and recommendations.</p>
+          <div id="occ-error" class="error" role="alert" hidden></div>
+          <div class="filters">
+            <input id="occ-new-name" type="text" placeholder="New occasion name (e.g. Date Night)">
+            <button class="primary" id="occ-add-btn">Add occasion</button>
+          </div>
+          <div id="occ-list" class="occ-list"></div>
+        </div>
+      </div>
     </section>
+
+    <section id="view-boards" hidden>
+      <div class="view-head">
+        <div>
+          <span class="mono-eyebrow">04 · Mood &amp; Curation</span>
+          <h2 class="view-title">Inspiration boards</h2>
+          <p class="muted">Organize local inspiration images, notes, wardrobe items, and saved outfits separately from your Pinterest OAuth connection.</p>
+        </div>
+      </div>
+
+      <div id="boards-pinterest-box" class="ai-box boards-pinterest-panel">
+        <div class="ai-row">
+          <div>
+            <strong>Pinterest Inspiration Board (OAuth · Not synced with local boards)</strong>
+            <div id="boards-pin-summary" class="muted">Checking Pinterest connection status...</div>
+          </div>
+          <span id="boards-pin-badge" class="badge warn">Checking...</span>
+        </div>
+        <div id="boards-pin-setup-help" class="muted" hidden>
+          Set <code>PINTEREST_CLIENT_ID</code> and <code>PINTEREST_CLIENT_SECRET</code> in your server environment (see <code>.env.example</code>) and restart the server to enable Pinterest OAuth.
+        </div>
+        <div class="actions">
+          <button type="button" class="primary small" id="boards-pin-connect-btn" hidden>Connect Pinterest</button>
+          <button type="button" class="small" id="boards-pin-load-btn" hidden>Load Pinterest boards</button>
+          <button type="button" class="small" id="boards-pin-refresh-btn" hidden>Refresh token</button>
+          <button type="button" class="small danger" id="boards-pin-disconnect-btn" hidden>Disconnect</button>
+          <button type="button" class="small" id="boards-pin-use-btn" hidden>Use in Outfits</button>
+        </div>
+        <div id="boards-pin-controls" class="filters" style="margin-bottom:0" hidden>
+          <label style="flex:1 1 260px">
+            Selected Pinterest board for outfit inspiration
+            <select id="boards-pin-select"></select>
+          </label>
+        </div>
+      </div>
+
+      <div id="board-error" class="error" role="alert" hidden></div>
+      <div class="board-create-bar">
+        <input id="b-new-name" type="text" placeholder="Board name (e.g. Autumn Layering)" aria-label="New local board name">
+        <input id="b-new-desc" type="text" placeholder="Short description (optional)" aria-label="New local board description">
+        <button type="button" class="primary" id="b-create-btn">Create board</button>
+      </div>
+      <div id="boards-list" class="board-rows"></div>
+      <div id="board-detail" class="panel-box" hidden></div>
+    </section>
+
+    <footer class="archive-footer workspace-footer">
+      <div class="archive-footer-inner">
+        <span class="mono-eyebrow">Smart Wardrobe · Dark Archive</span>
+        <span id="workspace-footer-meta" class="mono-eyebrow">Loading archive...</span>
+      </div>
+    </footer>
+      </div>
   </main>
+  </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="app.js"></script>

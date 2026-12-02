@@ -3,8 +3,17 @@
 #include "WardrobeManager.h"
 
 #include <string>
+#include <vector>
 
 namespace smartwardrobe {
+
+/**
+ * Parsed RFC 4180 CSV table containing rows and their 1-based starting line numbers.
+ */
+struct CSVTable {
+    std::vector<std::vector<std::string>> records;
+    std::vector<int> recordLines;
+};
 
 /**
  * Repository class handling persistence of wardrobe data to/from CSV files.
@@ -83,6 +92,26 @@ public:
      * Splits a pipe-separated string into a tag list, preserving spaces within tags.
      */
     static Clothing::TagList splitTags(const std::string& field);
+
+    /**
+     * Parses an RFC 4180 CSV file into a table of records and line numbers.
+     */
+    static bool parseCSVFile(const std::string& filePath, CSVTable& table, std::string* error = nullptr);
+
+    /**
+     * Atomically writes content to filePath using a temporary file and rename.
+     */
+    static bool writeFileAtomic(const std::string& filePath, const std::string& content, std::string* error = nullptr);
+
+    /**
+     * Trims leading and trailing ASCII whitespace.
+     */
+    static std::string trim(const std::string& str);
+
+    /**
+     * Converts an ASCII string to lowercase.
+     */
+    static std::string toLower(const std::string& str);
 
 private:
     std::string filePath_;

@@ -19,7 +19,7 @@ class JsonSerialization {
 public:
     /**
      * Serializes a single Clothing item into a JSON object.
-     * Output fields: id, type, subtype, color, occasions, seasons.
+     * Output fields: id, type, subtype, color, occasions, seasons, imagePath, imageUrl.
      */
     static nlohmann::json clothingToJson(const Clothing& item);
 

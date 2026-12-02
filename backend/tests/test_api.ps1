@@ -140,7 +140,48 @@ try {
         throw "Created item ID $newId not found in updated clothing list."
     }
     Write-Host "       Verified item ID $newId is present in wardrobe."
-    Write-Host "       Verified item ID $newId is present in wardrobe."
+
+    # Test rejection of duplicate item via POST (expect 409 Conflict)
+    Write-Host "       Testing POST duplicate rejection (expect 409 Conflict)..."
+    $dupRejected = $false
+    $dupErrorMsg = ""
+    try {
+        Invoke-WebRequest -Uri "$baseUrl/api/clothes" -Method Post -Body $newItemPayload -ContentType "application/json"
+    } catch {
+        if ($_.Exception.Response.StatusCode.value__ -eq 409) {
+            $dupRejected = $true
+            $dupErrorMsg = if ($_.ErrorDetails) { $_.ErrorDetails.Message } else { "" }
+        }
+    }
+    if (-not $dupRejected) {
+        throw "Server should return 409 Conflict when attempting to add duplicate item via POST."
+    }
+    if ($dupErrorMsg -notmatch "duplicate") {
+        throw "Server should return meaningful error message for duplicate POST, got: $dupErrorMsg"
+    }
+    Write-Host "       Duplicate POST correctly rejected with 409 Conflict: $dupErrorMsg"
+
+    # Test rejection of case/whitespace duplicate via POST (expect 409 Conflict)
+    Write-Host "       Testing POST case/whitespace duplicate rejection (expect 409 Conflict)..."
+    $caseDupPayload = @{
+        type = "Top"
+        subtype = "Hoodie"
+        color = "  NAVY  "
+        occasions = @("Party")
+        seasons = @("Summer")
+    } | ConvertTo-Json
+    $caseDupRejected = $false
+    try {
+        Invoke-WebRequest -Uri "$baseUrl/api/clothes" -Method Post -Body $caseDupPayload -ContentType "application/json"
+    } catch {
+        if ($_.Exception.Response.StatusCode.value__ -eq 409) {
+            $caseDupRejected = $true
+        }
+    }
+    if (-not $caseDupRejected) {
+        throw "Server should return 409 Conflict for case/whitespace duplicate POST."
+    }
+    Write-Host "       Case/whitespace duplicate POST correctly rejected with 409 Conflict."
 
     # 6. Reject malformed JSON
     Write-Host "[6/20] Testing rejection of malformed JSON..."
@@ -202,6 +243,55 @@ try {
         throw "Unsupported subtype should be rejected with 400."
     }
     Write-Host "       Unsupported subtype correctly rejected with 400."
+
+    # Test rejection of duplicate update via PUT (expect 409 Conflict)
+    Write-Host "       Testing PUT duplicate rejection (expect 409 Conflict)..."
+    $dupPutPayload = @{
+        type = "Top"
+        subtype = "T-Shirt"
+        color = "White" # Matches existing item 1!
+        occasions = @("Party")
+        seasons = @("Summer")
+    } | ConvertTo-Json
+    $putDupRejected = $false
+    $putDupErrorMsg = ""
+    try {
+        Invoke-WebRequest -Uri "$baseUrl/api/clothes/$newId" -Method Put -Body $dupPutPayload -ContentType "application/json"
+    } catch {
+        if ($_.Exception.Response.StatusCode.value__ -eq 409) {
+            $putDupRejected = $true
+            $putDupErrorMsg = if ($_.ErrorDetails) { $_.ErrorDetails.Message } else { "" }
+        }
+    }
+    if (-not $putDupRejected) {
+        throw "Server should return 409 Conflict when attempting to update to a duplicate item via PUT."
+    }
+    if ($putDupErrorMsg -notmatch "duplicate") {
+        throw "Server should return meaningful error message for duplicate PUT, got: $putDupErrorMsg"
+    }
+    Write-Host "       Duplicate PUT correctly rejected with 409 Conflict: $putDupErrorMsg"
+
+    # Test rejection of case/whitespace duplicate update via PUT (expect 409 Conflict)
+    Write-Host "       Testing PUT case/whitespace duplicate rejection (expect 409 Conflict)..."
+    $caseDupPutPayload = @{
+        type = "Top"
+        subtype = "T-Shirt"
+        color = "  WHITE  "
+        occasions = @("Party")
+        seasons = @("Summer")
+    } | ConvertTo-Json
+    $casePutDupRejected = $false
+    try {
+        Invoke-WebRequest -Uri "$baseUrl/api/clothes/$newId" -Method Put -Body $caseDupPutPayload -ContentType "application/json"
+    } catch {
+        if ($_.Exception.Response.StatusCode.value__ -eq 409) {
+            $casePutDupRejected = $true
+        }
+    }
+    if (-not $casePutDupRejected) {
+        throw "Server should return 409 Conflict for case/whitespace duplicate PUT."
+    }
+    Write-Host "       Case/whitespace duplicate PUT correctly rejected with 409 Conflict."
 
     # 9. Update an existing item (PUT /api/clothes/{id})
     Write-Host "[9/20] PUT /api/clothes/$newId (Update item)..."

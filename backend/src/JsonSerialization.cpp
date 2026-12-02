@@ -1,5 +1,8 @@
 #include "JsonSerialization.h"
+#include "CSVRepository.h"
 #include "ClothingFactory.h"
+#include "ImageStorage.h"
+#include "OutfitRating.h"
 
 #include <utility>
 
@@ -47,8 +50,16 @@ nlohmann::json JsonSerialization::clothingToJson(const Clothing& item) {
     j["type"] = item.getType();
     j["subtype"] = item.getSubtype();
     j["color"] = item.getColor();
+    j["material"] = item.getMaterial();
     j["occasions"] = item.getOccasions();
     j["seasons"] = item.getSeasons();
+    j["imagePath"] = item.getFrontImagePath();
+    j["imageUrl"] = item.getFrontImagePath().empty() ? "" : ("/api/images/" + item.getFrontImagePath());
+    j["frontImagePath"] = item.getFrontImagePath();
+    j["frontImageUrl"] = item.getFrontImagePath().empty() ? "" : ("/api/images/" + item.getFrontImagePath());
+    j["backImagePath"] = item.getBackImagePath();
+    j["backImageUrl"] = item.getBackImagePath().empty() ? "" : ("/api/images/" + item.getBackImagePath());
+    j["favorite"] = item.isFavorite();
     return j;
 }
 
@@ -136,15 +147,65 @@ std::unique_ptr<Clothing> JsonSerialization::jsonToClothing(
         return nullptr;
     }
 
+    std::string frontImg;
+    if (j.contains("frontImagePath") && j["frontImagePath"].is_string()) {
+        frontImg = j["frontImagePath"].get<std::string>();
+    } else if (j.contains("imagePath") && j["imagePath"].is_string()) {
+        frontImg = j["imagePath"].get<std::string>();
+    }
+    if (!frontImg.empty()) {
+        if (!ImageStorage::isSafeRelativePath(frontImg)) {
+            if (error) *error = "Invalid 'frontImagePath' value";
+            return nullptr;
+        }
+        item->setFrontImagePath(std::move(frontImg));
+    }
+
+    if (j.contains("backImagePath") && j["backImagePath"].is_string()) {
+        std::string backImg = j["backImagePath"].get<std::string>();
+        if (!backImg.empty()) {
+            if (!ImageStorage::isSafeRelativePath(backImg)) {
+                if (error) *error = "Invalid 'backImagePath' value";
+                return nullptr;
+            }
+            item->setBackImagePath(std::move(backImg));
+        }
+    }
+
+    if (j.contains("material") && j["material"].is_string()) {
+        std::string mat = CSVRepository::trim(j["material"].get<std::string>());
+        if (mat.size() > 60) {
+            if (error) *error = "Material must be 60 characters or fewer";
+            return nullptr;
+        }
+        item->setMaterial(std::move(mat));
+    }
+
+    if (j.contains("favorite") && j["favorite"].is_boolean()) {
+        item->setFavorite(j["favorite"].get<bool>());
+    } else if (j.contains("isFavorite") && j["isFavorite"].is_boolean()) {
+        item->setFavorite(j["isFavorite"].get<bool>());
+    }
+
     return item;
 }
 
 nlohmann::json JsonSerialization::outfitToJson(const Outfit& outfit) {
+    int topId = outfit.getTop() ? outfit.getTop()->getId() : 0;
+    int bottomId = outfit.getBottom() ? outfit.getBottom()->getId() : 0;
+    int shoesId = outfit.getShoes() ? outfit.getShoes()->getId() : 0;
+
     nlohmann::json j;
     j["score"] = outfit.getScore();
+    j["rankScore"] = outfit.getRankScore();
     j["top"] = outfit.getTopDescription();
     j["bottom"] = outfit.getBottomDescription();
     j["shoes"] = outfit.getShoesDescription();
+    j["topId"] = topId;
+    j["bottomId"] = bottomId;
+    j["shoesId"] = shoesId;
+    j["outfitKey"] = OutfitRatingManager::makeKey(topId, bottomId, shoesId);
+    j["rating"] = outfit.getUserRating();
     j["reason"] = outfit.getReasons();
     return j;
 }
@@ -170,6 +231,17 @@ RecommendationCriteria JsonSerialization::parseCriteria(const nlohmann::json& j)
     }
     if (j.contains("maxResults") && j["maxResults"].is_number_integer()) {
         crit.maxResults = j["maxResults"].get<int>();
+    }
+    const char* anchorKey = j.contains("anchorItemIds") ? "anchorItemIds" : (j.contains("itemIds") ? "itemIds" : nullptr);
+    if (anchorKey && j[anchorKey].is_array()) {
+        for (const auto& elem : j[anchorKey]) {
+            if (elem.is_number_integer()) {
+                int id = elem.get<int>();
+                if (id > 0) {
+                    crit.anchorItemIds.push_back(id);
+                }
+            }
+        }
     }
     return crit;
 }

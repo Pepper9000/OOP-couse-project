@@ -285,9 +285,76 @@ int RecommendationEngine::scoreOutfit(const Top* top, const Bottom* bottom, cons
     return std::max(0, std::min(100, score));
 }
 
+bool RecommendationEngine::isValidCombination(
+    const Top* top,
+    const Bottom* bottom,
+    const Shoes* shoes,
+    const RecommendationCriteria& criteria,
+    int& outCompatibilityScore,
+    std::vector<std::string>& reasons) {
+
+    if (!top || !bottom || !shoes) {
+        return false;
+    }
+
+    if (!criteria.occasion.empty()) {
+        if (!matchesTag(top->getOccasions(), criteria.occasion, false) ||
+            !matchesTag(bottom->getOccasions(), criteria.occasion, false) ||
+            !matchesTag(shoes->getOccasions(), criteria.occasion, false)) {
+            return false;
+        }
+    }
+
+    if (!criteria.season.empty()) {
+        if (!matchesTag(top->getSeasons(), criteria.season, true) ||
+            !matchesTag(bottom->getSeasons(), criteria.season, true) ||
+            !matchesTag(shoes->getSeasons(), criteria.season, true)) {
+            return false;
+        }
+    }
+
+    std::vector<std::string> compatReasons;
+    int subtypeDelta = scoreSubtypeCompatibility(
+        top->getSubtype(), bottom->getSubtype(), shoes->getSubtype(), compatReasons);
+    if (subtypeDelta < 0) {
+        return false;
+    }
+
+    int compatibilityScore = scoreOutfit(top, bottom, shoes, criteria, reasons);
+    if (compatibilityScore < 40) {
+        return false;
+    }
+
+    outCompatibilityScore = compatibilityScore;
+    return true;
+}
+
 std::vector<Outfit> RecommendationEngine::recommend(
     const WardrobeManager& manager,
-    const RecommendationCriteria& criteria) {
+    const RecommendationCriteria& criteria,
+    const OutfitRatingManager* ratings) {
+
+    std::set<int> anchorTopIds;
+    std::set<int> anchorBottomIds;
+    std::set<int> anchorShoesIds;
+    for (int rawId : criteria.anchorItemIds) {
+        if (rawId <= 0) {
+            return {};
+        }
+        const Clothing* item = manager.findById(rawId);
+        if (!item) {
+            return {};
+        }
+        if (dynamic_cast<const Top*>(item)) {
+            anchorTopIds.insert(rawId);
+        } else if (dynamic_cast<const Bottom*>(item)) {
+            anchorBottomIds.insert(rawId);
+        } else if (dynamic_cast<const Shoes*>(item)) {
+            anchorShoesIds.insert(rawId);
+        } else {
+            return {};
+        }
+    }
 
     std::vector<const Top*> eligibleTops;
     std::vector<const Bottom*> eligibleBottoms;
@@ -307,11 +374,17 @@ std::vector<Outfit> RecommendationEngine::recommend(
         }
 
         if (const Top* top = dynamic_cast<const Top*>(item)) {
-            eligibleTops.push_back(top);
+            if (anchorTopIds.empty() || anchorTopIds.count(top->getId()) > 0) {
+                eligibleTops.push_back(top);
+            }
         } else if (const Bottom* bottom = dynamic_cast<const Bottom*>(item)) {
-            eligibleBottoms.push_back(bottom);
+            if (anchorBottomIds.empty() || anchorBottomIds.count(bottom->getId()) > 0) {
+                eligibleBottoms.push_back(bottom);
+            }
         } else if (const Shoes* shoes = dynamic_cast<const Shoes*>(item)) {
-            eligibleShoes.push_back(shoes);
+            if (anchorShoesIds.empty() || anchorShoesIds.count(shoes->getId()) > 0) {
+                eligibleShoes.push_back(shoes);
+            }
         }
     }
 
@@ -326,14 +399,37 @@ std::vector<Outfit> RecommendationEngine::recommend(
         for (const Bottom* bottom : eligibleBottoms) {
             for (const Shoes* shoes : eligibleShoes) {
                 std::vector<std::string> reasons;
-                int score = scoreOutfit(top, bottom, shoes, criteria, reasons);
-                candidates.emplace_back(top, bottom, shoes, score, std::move(reasons));
+                int compatibilityScore = 0;
+                if (!isValidCombination(top, bottom, shoes, criteria, compatibilityScore, reasons)) {
+                    continue;
+                }
+
+                int userRating = 0;
+                int rankScore = compatibilityScore;
+                if (ratings) {
+                    std::string key = OutfitRatingManager::makeKey(top->getId(), bottom->getId(), shoes->getId());
+                    userRating = ratings->getRating(key);
+                    if (userRating > 0) {
+                        rankScore += OutfitRatingManager::priorityDeltaForRating(userRating);
+                        std::string rText = OutfitRatingManager::ratingReasonText(userRating);
+                        if (!rText.empty()) {
+                            reasons.push_back(std::move(rText));
+                        }
+                    }
+                }
+                Outfit outfit(top, bottom, shoes, compatibilityScore, std::move(reasons));
+                outfit.setUserRating(userRating);
+                outfit.setRankScore(rankScore);
+                candidates.push_back(std::move(outfit));
             }
         }
     }
 
-    // Deterministic sorting: score DESC, then Top ID ASC, Bottom ID ASC, Shoes ID ASC
+    // Deterministic sorting: rankScore DESC, compatibility score DESC, then Top/Bottom/Shoes IDs ASC
     std::sort(candidates.begin(), candidates.end(), [](const Outfit& a, const Outfit& b) {
+        if (a.getRankScore() != b.getRankScore()) {
+            return a.getRankScore() > b.getRankScore();
+        }
         if (a.getScore() != b.getScore()) {
             return a.getScore() > b.getScore();
         }
