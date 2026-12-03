@@ -106,7 +106,16 @@ bool isValidFilenameChar(char c) {
 std::string extractHeaderParam(const std::string& headerLine, const std::string& paramName) {
     std::string lowerLine = toLowerAscii(headerLine);
     std::string needle = toLowerAscii(paramName) + "=";
-    std::size_t pos = lowerLine.find(needle);
+    std::size_t searchFrom = 0;
+    std::size_t pos = std::string::npos;
+    while (searchFrom < lowerLine.size()) {
+        pos = lowerLine.find(needle, searchFrom);
+        if (pos == std::string::npos) return "";
+        if (pos == 0 || lowerLine[pos - 1] == ';' || lowerLine[pos - 1] == ' ' || lowerLine[pos - 1] == '\t') {
+            break;
+        }
+        searchFrom = pos + 1;
+    }
     if (pos == std::string::npos) return "";
     pos += needle.size();
     if (pos >= headerLine.size()) return "";

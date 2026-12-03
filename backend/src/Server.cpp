@@ -745,17 +745,14 @@ std::string Server::handleClothesRoutes(
             return buildErrorResponse(400, "Bad Request", err);
         }
 
-        if (frontBytes.empty() && item->getFrontImagePath().empty()) {
-            return buildErrorResponse(400, "Bad Request", "Front photo is required when creating a new clothing item.");
-        }
-
         std::string imgErr;
         if (!frontBytes.empty()) {
             std::string ext, mime;
             if (!ImageStorage::validateImageBytes(frontBytes, ext, mime, &imgErr)) {
                 return buildErrorResponse(400, "Bad Request", "Front photo error: " + imgErr);
             }
-        } else if (!validateExistingStoredImage(imageStorage_, item->getFrontImagePath(), &imgErr)) {
+        } else if (!item->getFrontImagePath().empty() &&
+                   !validateExistingStoredImage(imageStorage_, item->getFrontImagePath(), &imgErr)) {
             return buildErrorResponse(400, "Bad Request", "Front photo error: " + imgErr);
         }
 
